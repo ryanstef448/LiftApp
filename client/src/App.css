@@ -232,78 +232,6 @@
   margin: 0;
 }
 
-/* Nutrition Hub Header & Subtabs */
-.nutrition-hub-header {
-  text-align: center;
-  margin-bottom: 2rem;
-}
-
-.nutrition-hub-header h1 {
-  margin: 0 0 0.35rem 0;
-  font-size: 2rem;
-  font-weight: 800;
-}
-
-.nutrition-tabs-nav ul {
-  display: flex;
-  justify-content: center;
-  gap: 0.6rem;
-  padding: 0;
-  list-style: none;
-  flex-wrap: wrap;
-  margin: 1.25rem 0 0 0;
-}
-
-.tab-btn {
-  font-size: 0.92rem;
-  font-weight: 600;
-  padding: 0.55rem 1.2rem;
-  cursor: pointer;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-color);
-  background-color: white;
-  color: var(--text-main);
-  transition: all 0.15s ease;
-}
-
-.tab-btn:hover {
-  background-color: #f1f5f9;
-}
-
-.tab-btn-active {
-  background-color: #0284c7 !important;
-  border-color: #0284c7 !important;
-  color: white !important;
-  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.25);
-}
-
-/* Date Navigator */
-.date-nav-bar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
-  background: white;
-  padding: 0.75rem 1.25rem;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-color);
-  box-shadow: var(--shadow-sm);
-  flex-wrap: wrap;
-}
-
-.date-picker-wrapper {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.date-display-label {
-  font-size: 0.85rem;
-  color: var(--text-muted);
-  margin-top: 2px;
-}
-
 /* Macro Summary Cards Grid */
 .macro-cards-grid {
   display: grid;
@@ -376,31 +304,6 @@
   color: var(--text-main);
 }
 
-/* Quick Add Box */
-.quick-add-box {
-  background: white;
-  border-radius: var(--radius-lg);
-  padding: 1.5rem;
-  margin-bottom: 2rem;
-  box-shadow: var(--shadow-sm);
-  border: 1px solid var(--border-color);
-}
-
-.quick-add-controls {
-  display: flex;
-  gap: 1rem;
-  align-items: flex-end;
-  margin-top: 1rem;
-  flex-wrap: wrap;
-}
-
-.custom-form-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-}
-
 /* Standard Form Grids */
 .form-grid-2 {
   display: grid;
@@ -430,11 +333,6 @@
 
 .btn-primary:hover {
   background-color: #0369a1;
-}
-
-.btn-sm {
-  padding: 0.35rem 0.75rem;
-  font-size: 0.82rem;
 }
 
 .delete-btn {
@@ -660,112 +558,6 @@
   font-weight: 700;
   margin-bottom: 0.25rem;
   color: var(--text-main);
-}
-
-/* Meals Library Styles */
-.library-form-card {
-  background: white;
-  border-radius: var(--radius-lg);
-  padding: 1.5rem;
-  margin-bottom: 2rem;
-  box-shadow: var(--shadow-sm);
-  border: 1px solid var(--border-color);
-}
-
-.form-row-2 {
-  display: grid;
-  grid-template-columns: 2fr 1fr;
-  gap: 1rem;
-}
-
-.macros-inputs-row {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.75rem;
-}
-
-.meals-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
-  gap: 1.25rem;
-}
-
-.meal-card {
-  background: white;
-  border-radius: var(--radius-md);
-  padding: 1.25rem;
-  box-shadow: var(--shadow-sm);
-  border: 1px solid var(--border-color);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-
-.meal-card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 0.75rem;
-}
-
-.meal-unit-tag {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  background: #f1f5f9;
-  padding: 0.2rem 0.45rem;
-  border-radius: 4px;
-}
-
-.meal-macros-badges {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.4rem;
-  margin-bottom: 1rem;
-  text-align: center;
-}
-
-.macro-badge {
-  display: flex;
-  flex-direction: column;
-  padding: 0.35rem 0.2rem;
-  border-radius: 6px;
-}
-
-.macro-cal { background-color: #eef2ff; }
-.macro-p { background-color: #fee2e2; }
-.macro-c { background-color: #e0f2fe; }
-.macro-f { background-color: #fef3c7; }
-
-.b-val {
-  font-size: 0.95rem;
-  font-weight: 700;
-}
-
-.b-lbl {
-  font-size: 0.65rem;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.meal-card-actions {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.btn-quick-log {
-  flex: 1;
-  padding: 0.4rem 0.75rem;
-  font-size: 0.85rem;
-  background-color: #10b981;
-  border-color: #10b981;
-  color: white;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.btn-quick-log:hover {
-  background-color: #059669;
 }
 
 /* Stats / Visualizations View */

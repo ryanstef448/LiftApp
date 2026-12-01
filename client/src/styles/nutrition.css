@@ -1,0 +1,415 @@
+/* Nutrition section. Classes are prefixed nt- so they never collide with App.css.
+   Colors come from the tokens defined in App.css (:root). */
+
+/* index.html loads Pico CSS globally: it makes every button full-width and adds block
+   margins to sections, forms, inputs and list items. Undo that inside the nutrition page only. */
+.nt-page button { width: auto; margin: 0; }
+.nt-page section,
+.nt-page form,
+.nt-page nav { margin: 0; }
+.nt-page li { list-style: none; margin: 0; }
+.nt-page .nt-field input,
+.nt-page .nt-daynav input {
+  height: auto;
+  margin: 0;
+  padding: 0.5rem 0.65rem;
+  font-size: 0.95rem;
+  border-radius: var(--radius-sm);
+}
+.nt-page .nt-field input[type='search'] { padding-left: 2.6rem; background-position: 0.8rem center; }
+.nt-page .nt-daynav input { width: auto; }
+.nt-page .nt-check input { margin: 0; }
+.nt-page label { margin-bottom: 0; }
+
+.nt-page {
+  max-width: 880px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.nt-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.nt-header h1 {
+  margin: 0;
+  font-size: 1.75rem;
+  letter-spacing: -0.02em;
+}
+
+/* Tabs and segmented controls share a look */
+.nt-tabs,
+.nt-segmented {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  background: var(--border-color);
+  border-radius: var(--radius-md);
+}
+.nt-tabs button,
+.nt-segmented button {
+  border: 0;
+  background: transparent;
+  padding: 0.45rem 0.9rem;
+  border-radius: calc(var(--radius-md) - 3px);
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.nt-tabs button.is-active,
+.nt-segmented button.is-active {
+  background: var(--surface-color);
+  color: var(--text-main);
+  box-shadow: var(--shadow-sm);
+}
+
+.nt-today,
+.nt-library {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.nt-card {
+  background: var(--surface-color);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 1.1rem 1.25rem;
+  box-shadow: var(--shadow-sm);
+}
+.nt-card-title {
+  margin: 0 0 0.75rem;
+  font-size: 1.05rem;
+}
+
+.nt-muted { color: var(--text-muted); }
+.nt-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.nt-row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.nt-row-between { justify-content: space-between; }
+
+/* Buttons */
+.nt-btn {
+  border: 1px solid var(--border-color);
+  background: var(--surface-color);
+  color: var(--text-main);
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 0.9rem;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.nt-btn:hover:not(:disabled) { border-color: var(--text-muted); }
+.nt-btn:disabled { opacity: 0.5; cursor: default; }
+.nt-btn-primary {
+  background: var(--primary-color);
+  border-color: var(--primary-color);
+  color: #fff;
+}
+.nt-btn-primary:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
+.nt-btn-danger { background: var(--protein-color); border-color: var(--protein-color); color: #fff; }
+.nt-icon-btn,
+.nt-link {
+  border: 0;
+  background: none;
+  padding: 0.25rem 0.4rem;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+.nt-icon-btn:hover,
+.nt-link:hover { color: var(--text-main); background: var(--bg-color); }
+.nt-link { color: var(--primary-hover); font-weight: 600; }
+
+/* Form fields */
+.nt-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  min-width: 0;
+}
+.nt-field input {
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 400;
+  color: var(--text-main);
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--surface-color);
+  width: 100%;
+}
+.nt-field input:focus {
+  outline: 2px solid color-mix(in srgb, var(--primary-color) 40%, transparent);
+  border-color: var(--primary-color);
+}
+.nt-field-small { width: 7.5rem; }
+.nt-field-inline { flex-direction: row; }
+.nt-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  grid-column: 1 / -1;
+}
+
+.nt-error {
+  margin: 0.75rem 0 0;
+  color: #b91c1c;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.nt-notice { margin: 0 0 0.75rem; color: var(--primary-hover); font-weight: 600; }
+
+/* Day navigation */
+.nt-daynav {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.nt-daynav .nt-btn[aria-label] { font-size: 1.2rem; line-height: 1; padding: 0.35rem 0.8rem; }
+.nt-daynav-label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  font-size: 1.1rem;
+}
+.nt-daynav-label input {
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 0.25rem 0.4rem;
+  background: var(--surface-color);
+}
+
+/* Progress */
+.nt-progress {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+}
+.nt-progress-item {
+  --accent: var(--calorie-color);
+  background: var(--surface-color);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 0.85rem 1rem;
+}
+.nt-progress-main { grid-column: 1 / -1; }
+.nt-progress-item.nt-protein { --accent: var(--protein-color); }
+.nt-progress-item.nt-carbs { --accent: var(--carbs-color); }
+.nt-progress-item.nt-fat { --accent: var(--fat-color); }
+.nt-progress-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.nt-progress-label { font-weight: 700; font-size: 0.9rem; }
+.nt-progress-numbers strong { font-size: 1.15rem; }
+.nt-progress-main .nt-progress-numbers strong { font-size: 1.6rem; }
+.nt-bar {
+  height: 8px;
+  margin: 0.5rem 0 0.35rem;
+  background: var(--bg-color);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.nt-progress-main .nt-bar { height: 12px; }
+.nt-bar-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+  transition: width 0.3s ease;
+}
+.nt-progress-status { font-size: 0.8rem; color: var(--text-muted); }
+.nt-progress-item.is-over .nt-bar-fill { background: #b91c1c; }
+.nt-progress-item.is-over .nt-progress-status { color: #b91c1c; font-weight: 700; }
+
+/* Add food */
+.nt-add-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+.nt-add-head .nt-card-title { margin: 0; }
+.nt-saved { display: flex; flex-direction: column; gap: 0.5rem; }
+.nt-food-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: 15rem;
+  overflow-y: auto;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+}
+.nt-food-results li + li { border-top: 1px solid var(--border-color); }
+.nt-food-results button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.55rem 0.75rem;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+.nt-food-results button:hover { background: var(--bg-color); }
+.nt-food-name { font-weight: 600; color: var(--text-main); }
+.nt-selected {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.6rem 0.75rem;
+  background: var(--bg-color);
+  border-radius: var(--radius-sm);
+}
+.nt-quick,
+.nt-food-fields {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.6rem;
+}
+.nt-field-wide { grid-column: 1 / -1; }
+.nt-add-footer {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.9rem;
+  flex-wrap: wrap;
+}
+.nt-preview {
+  flex: 1;
+  min-width: 10rem;
+  padding-bottom: 0.55rem;
+  font-size: 0.95rem;
+}
+
+/* Timeline */
+.nt-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.nt-entry {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr auto;
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border-color);
+}
+.nt-entry:first-child { border-top: 0; padding-top: 0.25rem; }
+.nt-entry-time {
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  padding-top: 0.1rem;
+}
+.nt-entry-main { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; }
+.nt-entry-name { margin: 0; font-size: 1rem; }
+.nt-entry-main .nt-muted { font-size: 0.85rem; }
+.nt-entry-macros {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-top: 0.3rem;
+}
+.nt-kcal { font-weight: 700; margin-right: 0.25rem; }
+.nt-chip {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: color-mix(in srgb, var(--accent) 80%, black);
+}
+.nt-chip.nt-protein { --accent: var(--protein-color); }
+.nt-chip.nt-carbs { --accent: var(--carbs-color); }
+.nt-chip.nt-fat { --accent: var(--fat-color); }
+.nt-entry-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+}
+.nt-running {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--calorie-color);
+  white-space: nowrap;
+}
+.nt-entry-actions { display: flex; gap: 0.25rem; align-items: center; }
+.nt-entry-edit,
+.nt-entry-confirm {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+  flex-wrap: wrap;
+}
+.nt-entry-confirm { align-items: center; font-size: 0.9rem; font-weight: 600; }
+.nt-timeline-empty { text-align: center; }
+.nt-timeline-empty p { margin: 0.25rem 0; }
+
+/* My Foods */
+.nt-food-list { list-style: none; margin: 0; padding: 0; }
+.nt-food-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.35rem 1rem;
+  align-items: center;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border-color);
+}
+.nt-food-row:first-child { border-top: 0; }
+.nt-food-row .nt-entry-macros { grid-column: 1; margin: 0; }
+.nt-food-row .nt-entry-actions,
+.nt-food-row .nt-entry-confirm { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+.nt-food-info { display: flex; gap: 0.5rem; align-items: baseline; flex-wrap: wrap; }
+.nt-food-info .nt-muted { font-size: 0.85rem; }
+.nt-food-edit { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 0.6rem; }
+.nt-food-row .nt-error { grid-column: 1 / -1; }
+.nt-library .nt-card > .nt-muted { margin: -0.4rem 0 0.75rem; font-size: 0.9rem; }
+.nt-library form .nt-row { margin-top: 0.9rem; }
+
+@media (max-width: 640px) {
+  .nt-progress { grid-template-columns: 1fr; }
+  .nt-quick,
+  .nt-food-fields { grid-template-columns: repeat(2, 1fr); }
+  .nt-entry { grid-template-columns: 4.5rem 1fr; }
+  .nt-entry-side { grid-column: 2; flex-direction: row; justify-content: space-between; align-items: center; }
+  .nt-daynav-label input { display: none; }
+}

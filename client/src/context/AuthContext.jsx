@@ -172,14 +172,16 @@ export function AuthProvider({ children }) {
     loginAsTest();
   };
 
-  // Authenticated fetch helper that injects x-user-id
-  const authFetch = (url, options = {}) => {
+  // Authenticated fetch helper that injects x-user-id. Memoized on the user id so components
+  // can safely list it as an effect dependency without refetching on every render.
+  const userId = user ? user.id : null;
+  const authFetch = useCallback((url, options = {}) => {
     const headers = {
       ...(options.headers || {}),
-      'x-user-id': user ? String(user.id) : '1',
+      'x-user-id': userId ? String(userId) : '1',
     };
     return fetch(url, { ...options, headers });
-  };
+  }, [userId]);
 
   const openAuthModal = (tab = 'switch') => {
     setModalTab(tab);
@@ -217,37 +219,37 @@ export function AuthProvider({ children }) {
   );
 }
 
+// Used when a component renders outside AuthProvider (e.g. in tests). Defined once at module
+// level so its functions keep a stable identity across renders.
+const FALLBACK_AUTH = {
+  user: {
+    id: 1,
+    username: 'testuser',
+    display_name: 'Alex (Testing Account)',
+    calorie_goal: 2400,
+    protein_goal: 180,
+    carbs_goal: 240,
+    fat_goal: 75,
+    weight_goal: 180,
+    is_test_account: 1,
+  },
+  profiles: [],
+  loading: false,
+  modalOpen: false,
+  modalTab: 'switch',
+  setModalTab: () => {},
+  openAuthModal: () => {},
+  closeAuthModal: () => {},
+  login: async () => {},
+  loginAsTest: async () => {},
+  register: async () => {},
+  switchUser: async () => {},
+  updateGoals: async () => {},
+  logout: () => {},
+  authFetch: (url, options = {}) => fetch(url, options),
+  fetchProfiles: async () => {},
+};
+
 export function useAuth() {
-  const context = useContext(AuthContext);
-  if (!context) {
-    return {
-      user: {
-        id: 1,
-        username: 'testuser',
-        display_name: 'Alex (Testing Account)',
-        calorie_goal: 2400,
-        protein_goal: 180,
-        carbs_goal: 240,
-        fat_goal: 75,
-        weight_goal: 180,
-        is_test_account: 1,
-      },
-      profiles: [],
-      loading: false,
-      modalOpen: false,
-      modalTab: 'switch',
-      setModalTab: () => {},
-      openAuthModal: () => {},
-      closeAuthModal: () => {},
-      login: async () => {},
-      loginAsTest: async () => {},
-      register: async () => {},
-      switchUser: async () => {},
-      updateGoals: async () => {},
-      logout: () => {},
-      authFetch: (url, options = {}) => fetch(url, options),
-      fetchProfiles: async () => {},
-    };
-  }
-  return context;
+  return useContext(AuthContext) || FALLBACK_AUTH;
 }

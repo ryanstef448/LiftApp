@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { localDateString, addDays } from '../lib/dates';
 import { CalorieChart, MacroTrendChart } from './MacroChart';
 
 export default function NutritionStats() {
@@ -17,11 +18,8 @@ export default function NutritionStats() {
     setLoading(true);
     setError(null);
 
-    const now = new Date();
-    const end = now.toISOString().split('T')[0];
-    const startObj = new Date();
-    startObj.setDate(now.getDate() - daysRange + 1);
-    const start = startObj.toISOString().split('T')[0];
+    const end = localDateString();
+    const start = addDays(end, -daysRange + 1);
 
     authFetch(`/api/logs/stats?startDate=${start}&endDate=${end}`)
       .then((res) => {

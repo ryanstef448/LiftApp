@@ -237,200 +237,190 @@ app.get('/api/foods', (req, res) => {
   }
 });
 
-// Get a single food by ID
-app.get('/api/foods/:id', (req, res) => {
-  try {
-    const stmt = db.prepare('SELECT * FROM foods WHERE id = ?');
-    const food = stmt.get(req.params.id);
-    if (!food) {
-      return res.status(404).json({ error: 'Food not found' });
-    }
-    res.json(food);
-  } catch (err) {
-    console.error('Error fetching food:', err);
-    res.status(500).json({ error: 'Failed to fetch food' });
+// --- validation helpers (nutrition) ---
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const MACROS = ['calories', 'protein', 'carbs', 'fat'];
+
+class BadRequest extends Error {}
+
+// A finite number >= 0 (or > 0 when strict). Accepts numeric strings from form inputs.
+function nonNegative(value, field, { strict = false } = {}) {
+  const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+  if (typeof n !== 'number' || !Number.isFinite(n) || n < 0 || (strict && n === 0)) {
+    throw new BadRequest(`${field} must be a number ${strict ? 'greater than 0' : 'of 0 or more'}`);
   }
-});
+  return n;
+}
+
+function requiredName(value, field = 'name') {
+  if (typeof value !== 'string' || !value.trim()) throw new BadRequest(`${field} is required`);
+  return value.trim();
+}
+
+function validDate(value) {
+  if (typeof value !== 'string' || !DATE_RE.test(value)) throw new BadRequest('date must be YYYY-MM-DD');
+  return value;
+}
+
+function validTime(value) {
+  if (typeof value !== 'string' || !TIME_RE.test(value)) throw new BadRequest('logged_at must be HH:MM (24-hour)');
+  return value;
+}
+
+function nowHHMM() {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+const round1 = (n) => Math.round(n * 10) / 10;
+
+// Wraps a route so BadRequest becomes a 400 and anything else a logged 500.
+const handle = (label, fn) => (req, res) => {
+  try {
+    fn(req, res);
+  } catch (err) {
+    if (err instanceof BadRequest) return res.status(400).json({ error: err.message });
+    console.error(`Error ${label}:`, err);
+    res.status(500).json({ error: `Failed ${label}` });
+  }
+};
+
+const findFood = (id, userId) => db.prepare('SELECT * FROM foods WHERE id = ? AND user_id = ?').get(id, userId);
+const findLog = (id, userId) =>
+  db.prepare('SELECT * FROM daily_food_logs WHERE id = ? AND user_id = ?').get(id, userId);
+
+// Get a single food by ID
+app.get('/api/foods/:id', handle('fetching food', (req, res) => {
+  const food = findFood(req.params.id, getUserId(req));
+  if (!food) return res.status(404).json({ error: 'Food not found' });
+  res.json(food);
+}));
 
 // Add a new food template to library
-app.post('/api/foods', (req, res) => {
-  try {
-    const userId = getUserId(req);
-    const { name, calories, protein, carbs, fat, serving_unit } = req.body;
-    if (!name || calories === undefined || protein === undefined || carbs === undefined || fat === undefined) {
-      return res.status(400).json({ error: 'Name, calories, protein, carbs, and fat are required' });
-    }
+app.post('/api/foods', handle('adding food', (req, res) => {
+  const userId = getUserId(req);
+  const name = requiredName(req.body.name);
+  const [calories, protein, carbs, fat] = MACROS.map((m) => nonNegative(req.body[m], m));
+  const unit = typeof req.body.serving_unit === 'string' && req.body.serving_unit.trim()
+    ? req.body.serving_unit.trim() : 'serving';
 
-    const stmt = db.prepare(`
-      INSERT INTO foods (user_id, name, calories, protein, carbs, fat, serving_unit)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `);
-    const info = stmt.run(
-      userId,
-      name.trim(),
-      Number(calories),
-      Number(protein),
-      Number(carbs),
-      Number(fat),
-      serving_unit ? serving_unit.trim() : 'serving'
-    );
-
-    const newFood = db.prepare('SELECT * FROM foods WHERE id = ?').get(info.lastInsertRowid);
-    res.status(201).json(newFood);
-  } catch (err) {
-    console.error('Error adding food:', err);
-    res.status(500).json({ error: 'Failed to add food' });
-  }
-});
+  const info = db.prepare(`
+    INSERT INTO foods (user_id, name, calories, protein, carbs, fat, serving_unit)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(userId, name, calories, protein, carbs, fat, unit);
+  res.status(201).json(db.prepare('SELECT * FROM foods WHERE id = ?').get(info.lastInsertRowid));
+}));
 
 // Update a food template in library
-app.put('/api/foods/:id', (req, res) => {
-  try {
-    const existing = db.prepare('SELECT * FROM foods WHERE id = ?').get(req.params.id);
-    if (!existing) {
-      return res.status(404).json({ error: 'Food not found' });
-    }
+app.put('/api/foods/:id', handle('updating food', (req, res) => {
+  const userId = getUserId(req);
+  const existing = findFood(req.params.id, userId);
+  if (!existing) return res.status(404).json({ error: 'Food not found' });
 
-    const name = req.body.name !== undefined ? req.body.name : existing.name;
-    const calories = req.body.calories !== undefined ? Number(req.body.calories) : existing.calories;
-    const protein = req.body.protein !== undefined ? Number(req.body.protein) : existing.protein;
-    const carbs = req.body.carbs !== undefined ? Number(req.body.carbs) : existing.carbs;
-    const fat = req.body.fat !== undefined ? Number(req.body.fat) : existing.fat;
-    const serving_unit = req.body.serving_unit !== undefined ? req.body.serving_unit : existing.serving_unit;
+  const b = req.body;
+  const name = b.name !== undefined ? requiredName(b.name) : existing.name;
+  const [calories, protein, carbs, fat] = MACROS.map((m) => (b[m] !== undefined ? nonNegative(b[m], m) : existing[m]));
+  const unit = b.serving_unit !== undefined && String(b.serving_unit).trim()
+    ? String(b.serving_unit).trim() : existing.serving_unit;
 
-    const stmt = db.prepare(`
-      UPDATE foods
-      SET name = ?, calories = ?, protein = ?, carbs = ?, fat = ?, serving_unit = ?
-      WHERE id = ?
-    `);
-    stmt.run(name, calories, protein, carbs, fat, serving_unit, req.params.id);
+  db.prepare(`
+    UPDATE foods SET name = ?, calories = ?, protein = ?, carbs = ?, fat = ?, serving_unit = ?
+    WHERE id = ? AND user_id = ?
+  `).run(name, calories, protein, carbs, fat, unit, existing.id, userId);
+  res.json(findFood(existing.id, userId));
+}));
 
-    const updated = db.prepare('SELECT * FROM foods WHERE id = ?').get(req.params.id);
-    res.json(updated);
-  } catch (err) {
-    console.error('Error updating food:', err);
-    res.status(500).json({ error: 'Failed to update food' });
-  }
-});
-
-// Delete a food from library
-app.delete('/api/foods/:id', (req, res) => {
-  try {
-    const stmt = db.prepare('DELETE FROM foods WHERE id = ?');
-    const info = stmt.run(req.params.id);
-    if (info.changes === 0) {
-      return res.status(404).json({ error: 'Food not found' });
-    }
-    res.status(204).send();
-  } catch (err) {
-    console.error('Error deleting food:', err);
-    res.status(500).json({ error: 'Failed to delete food' });
-  }
-});
+// Delete a food from library (logged entries keep their copied numbers; food_id becomes NULL)
+app.delete('/api/foods/:id', handle('deleting food', (req, res) => {
+  const info = db.prepare('DELETE FROM foods WHERE id = ? AND user_id = ?').run(req.params.id, getUserId(req));
+  if (info.changes === 0) return res.status(404).json({ error: 'Food not found' });
+  res.status(204).send();
+}));
 
 // ==========================================
 // 2. DAILY FOOD LOG ENDPOINTS
 // ==========================================
+// Entries have no meal slots: each has a local time of day (logged_at, HH:MM) and the day
+// is the time-ordered list of entries plus running totals. The client always sends its
+// local date, because "today" depends on the user's timezone, not the server's.
 
-// Get daily log entries and macro totals for a specific date (YYYY-MM-DD)
-app.get('/api/logs', (req, res) => {
-  try {
-    const userId = getUserId(req);
-    const date = req.query.date || new Date().toISOString().split('T')[0];
+// Get daily log entries and macro totals for a date (YYYY-MM-DD, required)
+app.get('/api/logs', handle('fetching food logs', (req, res) => {
+  const userId = getUserId(req);
+  const date = validDate(req.query.date);
+  const entries = db.prepare(`
+    SELECT * FROM daily_food_logs WHERE user_id = ? AND date = ? ORDER BY logged_at ASC, id ASC
+  `).all(userId, date);
+  const totals = db.prepare(`
+    SELECT
+      COALESCE(ROUND(SUM(calories), 1), 0) AS totalCalories,
+      COALESCE(ROUND(SUM(protein), 1), 0) AS totalProtein,
+      COALESCE(ROUND(SUM(carbs), 1), 0) AS totalCarbs,
+      COALESCE(ROUND(SUM(fat), 1), 0) AS totalFat
+    FROM daily_food_logs WHERE user_id = ? AND date = ?
+  `).get(userId, date);
+  res.json({ date, entries, totals });
+}));
 
-    const entriesStmt = db.prepare(`
-      SELECT * FROM daily_food_logs
-      WHERE user_id = ? AND date = ?
-      ORDER BY id ASC
-    `);
-    const entries = entriesStmt.all(userId, date);
+// Log an entry, either from a saved food (food_id) or as a custom entry (name + macros per serving)
+app.post('/api/logs', handle('logging food', (req, res) => {
+  const userId = getUserId(req);
+  const b = req.body;
+  const date = validDate(b.date);
+  const loggedAt = b.logged_at === undefined || b.logged_at === null ? nowHHMM() : validTime(b.logged_at);
+  const servings = b.servings === undefined ? 1 : nonNegative(b.servings, 'servings', { strict: true });
 
-    const totalsStmt = db.prepare(`
-      SELECT 
-        COALESCE(ROUND(SUM(calories), 1), 0) as totalCalories,
-        COALESCE(ROUND(SUM(protein), 1), 0) as totalProtein,
-        COALESCE(ROUND(SUM(carbs), 1), 0) as totalCarbs,
-        COALESCE(ROUND(SUM(fat), 1), 0) as totalFat
-      FROM daily_food_logs
-      WHERE user_id = ? AND date = ?
-    `);
-    const totals = totalsStmt.get(userId, date);
-
-    res.json({
-      date,
-      entries,
-      totals,
-    });
-  } catch (err) {
-    console.error('Error fetching food logs:', err);
-    res.status(500).json({ error: 'Failed to fetch food logs' });
+  let foodId = null;
+  let name;
+  let per;
+  if (b.food_id !== undefined && b.food_id !== null && b.food_id !== '') {
+    const food = findFood(b.food_id, userId);
+    if (!food) return res.status(404).json({ error: 'Saved food not found' });
+    foodId = food.id;
+    name = typeof b.name === 'string' && b.name.trim() ? b.name.trim() : food.name;
+    per = MACROS.map((m) => food[m]);
+  } else {
+    name = requiredName(b.name);
+    per = MACROS.map((m) => nonNegative(b[m], m));
   }
-});
 
-// Add a meal entry to the daily log
-app.post('/api/logs', (req, res) => {
-  try {
-    const userId = getUserId(req);
-    const { food_id, date, servings, name, calories, protein, carbs, fat } = req.body;
-    const targetDate = date || new Date().toISOString().split('T')[0];
-    const numServings = servings !== undefined && Number(servings) > 0 ? Number(servings) : 1;
+  const totals = per.map((v) => round1(v * servings));
+  const info = db.prepare(`
+    INSERT INTO daily_food_logs (user_id, food_id, date, logged_at, name, servings,
+      calories, protein, carbs, fat, cal_per_serving, protein_per_serving, carbs_per_serving, fat_per_serving)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(userId, foodId, date, loggedAt, name, servings, ...totals, ...per);
+  res.status(201).json(db.prepare('SELECT * FROM daily_food_logs WHERE id = ?').get(info.lastInsertRowid));
+}));
 
-    let logName = name;
-    let logCalories = calories;
-    let logProtein = protein;
-    let logCarbs = carbs;
-    let logFat = fat;
-    let foodRefId = null;
+// Edit an entry: servings (macros rescale from the stored per-serving values), time, or name
+app.put('/api/logs/:id', handle('updating log entry', (req, res) => {
+  const userId = getUserId(req);
+  const entry = findLog(req.params.id, userId);
+  if (!entry) return res.status(404).json({ error: 'Log entry not found' });
 
-    if (food_id) {
-      const food = db.prepare('SELECT * FROM foods WHERE id = ?').get(food_id);
-      if (!food) {
-        return res.status(404).json({ error: 'Referenced food not found in library' });
-      }
-      foodRefId = food.id;
-      logName = name || food.name;
-      logCalories = Number((food.calories * numServings).toFixed(1));
-      logProtein = Number((food.protein * numServings).toFixed(1));
-      logCarbs = Number((food.carbs * numServings).toFixed(1));
-      logFat = Number((food.fat * numServings).toFixed(1));
-    } else {
-      if (!name || calories === undefined || protein === undefined || carbs === undefined || fat === undefined) {
-        return res.status(400).json({ error: 'Custom meal requires name, calories, protein, carbs, and fat' });
-      }
-      logCalories = Number((Number(calories) * numServings).toFixed(1));
-      logProtein = Number((Number(protein) * numServings).toFixed(1));
-      logCarbs = Number((Number(carbs) * numServings).toFixed(1));
-      logFat = Number((Number(fat) * numServings).toFixed(1));
-    }
+  const b = req.body;
+  const servings = b.servings !== undefined ? nonNegative(b.servings, 'servings', { strict: true }) : entry.servings;
+  const loggedAt = b.logged_at !== undefined ? validTime(b.logged_at) : entry.logged_at;
+  const name = b.name !== undefined ? requiredName(b.name) : entry.name;
+  const per = [entry.cal_per_serving, entry.protein_per_serving, entry.carbs_per_serving, entry.fat_per_serving];
+  const totals = per.map((v) => round1(v * servings));
 
-    const stmt = db.prepare(`
-      INSERT INTO daily_food_logs (user_id, food_id, date, name, servings, calories, protein, carbs, fat)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-    const info = stmt.run(userId, foodRefId, targetDate, logName, numServings, logCalories, logProtein, logCarbs, logFat);
+  db.prepare(`
+    UPDATE daily_food_logs SET servings = ?, logged_at = ?, name = ?, calories = ?, protein = ?, carbs = ?, fat = ?
+    WHERE id = ? AND user_id = ?
+  `).run(servings, loggedAt, name, ...totals, entry.id, userId);
+  res.json(findLog(entry.id, userId));
+}));
 
-    const newLog = db.prepare('SELECT * FROM daily_food_logs WHERE id = ?').get(info.lastInsertRowid);
-    res.status(201).json(newLog);
-  } catch (err) {
-    console.error('Error logging food:', err);
-    res.status(500).json({ error: 'Failed to log food' });
-  }
-});
-
-// Delete an entry from daily food log
-app.delete('/api/logs/:id', (req, res) => {
-  try {
-    const stmt = db.prepare('DELETE FROM daily_food_logs WHERE id = ?');
-    const info = stmt.run(req.params.id);
-    if (info.changes === 0) {
-      return res.status(404).json({ error: 'Log entry not found' });
-    }
-    res.status(204).send();
-  } catch (err) {
-    console.error('Error deleting log entry:', err);
-    res.status(500).json({ error: 'Failed to delete log entry' });
-  }
-});
+// Delete an entry from the daily log
+app.delete('/api/logs/:id', handle('deleting log entry', (req, res) => {
+  const info = db.prepare('DELETE FROM daily_food_logs WHERE id = ? AND user_id = ?')
+    .run(req.params.id, getUserId(req));
+  if (info.changes === 0) return res.status(404).json({ error: 'Log entry not found' });
+  res.status(204).send();
+}));
 
 // ==========================================
 // 3. NUTRITION ANALYTICS & STATS ENDPOINTS

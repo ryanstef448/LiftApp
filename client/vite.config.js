@@ -16,5 +16,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/setupTests.js',
     globals: true,
+    // A timezone west of UTC, so tests catch dates computed in UTC instead of local time.
+    env: { TZ: 'America/New_York' },
   },
 })

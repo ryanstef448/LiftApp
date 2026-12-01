@@ -1,9 +1,21 @@
 const Database = require('better-sqlite3');
 const path = require('path');
-const fs = require('fs');
 
-const dbPath = path.join(__dirname, 'liftapp.db');
+// LIFTAPP_DB overrides the database location (tests use ':memory:').
+const dbPath = process.env.LIFTAPP_DB || path.join(__dirname, 'liftapp.db');
 const db = new Database(dbPath);
+
+// Local calendar date (YYYY-MM-DD). Never use toISOString() for dates: that is UTC and
+// rolls over to tomorrow in the evening for anyone west of Greenwich.
+const localDateString = (d = new Date()) => {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+const daysAgoString = (n) => {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return localDateString(d);
+};
 
 // Enable WAL mode for performance and enforce foreign keys
 db.pragma('journal_mode = WAL');
@@ -102,6 +114,42 @@ ensureColumn('lifts', 'user_id', 'INTEGER DEFAULT 1');
 ensureColumn('lift_progress', 'user_id', 'INTEGER DEFAULT 1');
 ensureColumn('weights', 'user_id', 'INTEGER DEFAULT 1');
 
+// Time of day an entry was eaten (local HH:MM) and the per-serving values it was logged
+// with, so editing servings later rescales exactly even if the saved food has changed.
+ensureColumn('daily_food_logs', 'logged_at', 'TEXT');
+ensureColumn('daily_food_logs', 'cal_per_serving', 'REAL');
+ensureColumn('daily_food_logs', 'protein_per_serving', 'REAL');
+ensureColumn('daily_food_logs', 'carbs_per_serving', 'REAL');
+ensureColumn('daily_food_logs', 'fat_per_serving', 'REAL');
+
+// Backfill rows created before those columns existed.
+const backfillLogColumns = () => {
+  db.exec(`
+    UPDATE daily_food_logs SET
+      cal_per_serving = calories / servings,
+      protein_per_serving = protein / servings,
+      carbs_per_serving = carbs / servings,
+      fat_per_serving = fat / servings
+    WHERE cal_per_serving IS NULL AND servings > 0
+  `);
+  // Spread untimed entries across the day (08:00, 12:00, 16:00, 20:00, ...) in the order logged.
+  const untimed = db.prepare(`
+    SELECT id, user_id, date FROM daily_food_logs WHERE logged_at IS NULL ORDER BY user_id, date, id
+  `).all();
+  const setTime = db.prepare('UPDATE daily_food_logs SET logged_at = ? WHERE id = ?');
+  const slots = ['08:00', '12:00', '16:00', '20:00', '22:00'];
+  let key = null;
+  let i = 0;
+  db.transaction(() => {
+    for (const row of untimed) {
+      const k = `${row.user_id}|${row.date}`;
+      i = k === key ? i + 1 : 0;
+      key = k;
+      setTime.run(slots[Math.min(i, slots.length - 1)], row.id);
+    }
+  })();
+};
+
 // Seed default/testing account and sample data
 const seedTestingAccount = () => {
   const existingTestUser = db.prepare('SELECT * FROM users WHERE username = ?').get('testuser');
@@ -161,29 +209,26 @@ const seedTestingAccount = () => {
   // Seed Daily Logs for past 7 days if empty
   const logCount = db.prepare('SELECT COUNT(*) as count FROM daily_food_logs WHERE user_id = ?').get(testUserId).count;
   if (logCount === 0) {
-    const today = new Date();
     const insertLog = db.prepare(`
-      INSERT INTO daily_food_logs (user_id, food_id, date, name, servings, calories, protein, carbs, fat)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO daily_food_logs (user_id, food_id, date, logged_at, name, servings, calories, protein, carbs, fat,
+                                   cal_per_serving, protein_per_serving, carbs_per_serving, fat_per_serving)
+      VALUES (?, NULL, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
+    const sampleDay = [
+      ['07:40', 'Oatmeal & Whey Protein', 390, 34, 45, 6],
+      ['12:20', 'Chicken Breast & Brown Rice', 620, 58, 65, 8],
+      ['15:45', 'Greek Yogurt with Banana & Peanut Butter', 395, 27, 40, 16],
+      ['19:10', 'Grilled Salmon & Sweet Potato', 710, 52, 55, 24],
+    ];
 
-    const insertLogsTx = db.transaction(() => {
+    db.transaction(() => {
       for (let i = 6; i >= 0; i--) {
-        const d = new Date();
-        d.setDate(today.getDate() - i);
-        const dateStr = d.toISOString().split('T')[0];
-
-        // Breakfast
-        insertLog.run(testUserId, null, dateStr, 'Oatmeal & Whey Protein', 1, 390, 34, 45, 6);
-        // Lunch
-        insertLog.run(testUserId, null, dateStr, 'Chicken Breast & Brown Rice', 1, 620, 58, 65, 8);
-        // Snack
-        insertLog.run(testUserId, null, dateStr, 'Greek Yogurt with Banana & Peanut Butter', 1, 395, 27, 40, 16);
-        // Dinner
-        insertLog.run(testUserId, null, dateStr, 'Grilled Salmon & Sweet Potato', 1, 710, 52, 55, 24);
+        const dateStr = daysAgoString(i);
+        for (const [time, name, cal, p, c, f] of sampleDay) {
+          insertLog.run(testUserId, dateStr, time, name, cal, p, c, f, cal, p, c, f);
+        }
       }
-    });
-    insertLogsTx();
+    })();
   }
 
   // Seed Lifts and Progress for testuser if empty
@@ -250,10 +295,7 @@ const seedTestingAccount = () => {
         const lift = db.prepare('SELECT id FROM lifts WHERE name = ?').get(l.name);
         const liftId = lift.id;
         for (const p of l.progress) {
-          const d = new Date();
-          d.setDate(today.getDate() - p.daysAgo);
-          const dateStr = d.toISOString().split('T')[0];
-          insertProg.run(testUserId, liftId, dateStr, p.weight, p.reps, p.sets, p.notes);
+          insertProg.run(testUserId, liftId, daysAgoString(p.daysAgo), p.weight, p.reps, p.sets, p.notes);
         }
       }
     });
@@ -280,12 +322,8 @@ const seedTestingAccount = () => {
     `);
 
     const insertWeightsTx = db.transaction(() => {
-      const today = new Date();
       for (const w of weightEntries) {
-        const d = new Date();
-        d.setDate(today.getDate() - w.daysAgo);
-        const dateStr = d.toISOString().split('T')[0];
-        insertWeight.run(testUserId, dateStr, w.weight, w.notes);
+        insertWeight.run(testUserId, daysAgoString(w.daysAgo), w.weight, w.notes);
       }
     });
     insertWeightsTx();
@@ -293,5 +331,7 @@ const seedTestingAccount = () => {
 };
 
 seedTestingAccount();
+backfillLogColumns();
 
 module.exports = db;
+module.exports.localDateString = localDateString;

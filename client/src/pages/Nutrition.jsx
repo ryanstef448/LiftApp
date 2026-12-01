@@ -90,7 +90,7 @@ export default function Nutrition() {
       {tab === 'today' && (
         <div className="nt-today">
           <DayNav date={date} onChange={setDate} />
-          {day.error && <p className="nt-error" role="alert">Could not load this day: {day.error}</p>}
+          {day.error && <p className="nt-error nt-banner" role="alert">{day.error}</p>}
           <DailyProgress totals={day.totals} goals={goals} />
           <AddEntryForm key={date} foods={foods} onAdd={day.addEntry} onSaveFood={createFood} />
           {day.loading && day.entries.length === 0 ? (

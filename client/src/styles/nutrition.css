@@ -20,6 +20,10 @@
 .nt-page .nt-daynav input { width: auto; }
 .nt-page .nt-check input { margin: 0; }
 .nt-page label { margin-bottom: 0; }
+/* Pico switches heading colors to its dark theme when the OS is in dark mode; this page is light. */
+.nt-page h1,
+.nt-page h2,
+.nt-page h3 { color: var(--text-main); }
 
 .nt-page {
   max-width: 880px;
@@ -180,6 +184,13 @@
   font-weight: 600;
 }
 .nt-notice { margin: 0 0 0.75rem; color: var(--primary-hover); font-weight: 600; }
+.nt-banner {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: var(--radius-md);
+}
 
 /* Day navigation */
 .nt-daynav {
